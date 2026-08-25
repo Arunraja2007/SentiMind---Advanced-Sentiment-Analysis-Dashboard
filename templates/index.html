@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SentiMind - Advanced Sentiment Analysis</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+    <div class="glow-bg"></div>
+    
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <i data-lucide="brain-circuit"></i>
+                </div>
+                <div>
+                    <h1>SentiMind</h1>
+                    <p class="tagline">NLP-Powered Sentiment Analytics Dashboard</p>
+                </div>
+            </div>
+            <div class="server-status">
+                <span class="status-indicator online"></span>
+                <span class="status-text">System Active</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-container">
+        <!-- Tab navigation -->
+        <div class="tabs-container">
+            <button class="tab-btn active" id="tab-single" onclick="switchTab('single')">
+                <i data-lucide="message-square-text"></i> Single Text Analysis
+            </button>
+            <button class="tab-btn" id="tab-bulk" onclick="switchTab('bulk')">
+                <i data-lucide="files"></i> Bulk CSV Analysis
+            </button>
+        </div>
+
+        <!-- Section 1: Single Text Analysis -->
+        <section id="section-single" class="tab-content active">
+            <div class="grid-2-col">
+                <!-- Input Card -->
+                <div class="card glass">
+                    <div class="card-header">
+                        <h2>Analyze Message Sentiment</h2>
+                        <p class="card-subtitle">Type or paste any text below to compute positive, neutral, and negative scoring.</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="input-wrapper">
+                            <textarea id="single-text-input" placeholder="Type or paste your text here (e.g., product review, tweet, customer feedback)..." maxlength="1500"></textarea>
+                            <div class="text-counter"><span id="char-count">0</span> / 1500</div>
+                        </div>
+                        
+                        <!-- Preset Prompts / Sample Data -->
+                        <div class="presets-wrapper">
+                            <span class="presets-label">Quick Test Presets:</span>
+                            <div class="presets-list">
+                                <button class="preset-btn" onclick="usePresetText('positive')">
+                                    <i data-lucide="smile" class="text-positive"></i> Positive Review
+                                </button>
+                                <button class="preset-btn" onclick="usePresetText('negative')">
+                                    <i data-lucide="frown" class="text-negative"></i> Negative Support
+                                </button>
+                                <button class="preset-btn" onclick="usePresetText('mixed')">
+                                    <i data-lucide="help-circle" class="text-warning"></i> Mixed Feedback
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="action-bar">
+                            <button class="btn btn-secondary" onclick="clearSingleInput()">
+                                <i data-lucide="rotate-ccw"></i> Clear
+                            </button>
+                            <button class="btn btn-primary" id="btn-analyze-single" onclick="analyzeSingleText()">
+                                <span>Analyze Sentiment</span>
+                                <i data-lucide="arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Result Card -->
+                <div class="card glass" id="single-result-card">
+                    <div class="card-header border-bottom">
+                        <h2>Analysis Result</h2>
+                        <p class="card-subtitle">Real-time classification based on VADER NLP lexicon.</p>
+                    </div>
+                    
+                    <!-- Placeholder State -->
+                    <div class="result-placeholder" id="single-placeholder">
+                        <div class="placeholder-icon">
+                            <i data-lucide="sparkles"></i>
+                        </div>
+                        <p>Results will appear here once you enter text and run analysis.</p>
+                    </div>
+
+                    <!-- Active Result State (hidden by default) -->
+                    <div class="result-active hidden" id="single-result-active">
+                        <div class="sentiment-badge-wrapper">
+                            <div class="sentiment-badge" id="sentiment-output-badge">
+                                <span class="badge-emoji" id="badge-emoji">😊</span>
+                                <span class="badge-label" id="badge-label">Positive</span>
+                            </div>
+                        </div>
+
+                        <!-- Compound Meter -->
+                        <div class="compound-meter-container">
+                            <div class="meter-labels">
+                                <span>Negative</span>
+                                <span>Neutral</span>
+                                <span>Positive</span>
+                            </div>
+                            <div class="meter-track">
+                                <div class="meter-fill" id="meter-fill"></div>
+                                <div class="meter-pointer" id="meter-pointer"></div>
+                            </div>
+                            <div class="meter-score">
+                                Compound Score: <strong id="compound-score-val">0.00</strong>
+                                <span class="tooltip-icon" title="Compound score summarizes sentiment from -1 (extremely negative) to +1 (extremely positive).">
+                                    <i data-lucide="info" size="14"></i>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Score Breakdowns -->
+                        <div class="score-breakdown-list">
+                            <h3>Score Breakdown</h3>
+                            
+                            <div class="score-row">
+                                <div class="score-info">
+                                    <span class="label"><span class="dot positive"></span> Positive</span>
+                                    <span class="value" id="score-pos-pct">0.0%</span>
+                                </div>
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar positive" id="bar-pos" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div class="score-row">
+                                <div class="score-info">
+                                    <span class="label"><span class="dot neutral"></span> Neutral</span>
+                                    <span class="value" id="score-neu-pct">100.0%</span>
+                                </div>
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar neutral" id="bar-neu" style="width: 100%"></div>
+                                </div>
+                            </div>
+
+                            <div class="score-row">
+                                <div class="score-info">
+                                    <span class="label"><span class="dot negative"></span> Negative</span>
+                                    <span class="value" id="score-neg-pct">0.0%</span>
+                                </div>
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar negative" id="bar-neg" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Classification Explanation & Drivers -->
+                        <div class="explanation-container" id="sentiment-explanation-wrapper">
+                            <h3>Classification Explanation</h3>
+                            <div class="explanation-text-box">
+                                <p id="classification-reasoning">
+                                    Analyzing metrics...
+                                </p>
+                            </div>
+                            <div class="drivers-container">
+                                <h4>Key Sentiment Drivers</h4>
+                                <div class="drivers-wrapper">
+                                    <div class="driver-group">
+                                        <span class="driver-group-title text-positive"><i data-lucide="smile"></i> Positive Words</span>
+                                        <div class="drivers-list" id="pos-drivers-list">
+                                            <!-- positive pills go here -->
+                                        </div>
+                                    </div>
+                                    <div class="driver-group">
+                                        <span class="driver-group-title text-negative"><i data-lucide="frown"></i> Negative Words</span>
+                                        <div class="drivers-list" id="neg-drivers-list">
+                                            <!-- negative pills go here -->
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sentence Heatmap -->
+                        <div class="sentence-heatmap-container" id="sentence-heatmap-wrapper">
+                            <h3>Sentence Analysis Map</h3>
+                            <p class="section-help">Click a sentence to inspect its exact scores.</p>
+                            <div class="sentence-heatmap-text" id="sentence-heatmap-text">
+                                <!-- Dynamic sentence spans will go here -->
+                            </div>
+                            
+                            <!-- Sentence Inspector (hidden by default) -->
+                            <div class="sentence-inspector hidden" id="sentence-inspector">
+                                <div class="inspector-header">
+                                    <span class="inspector-title">Sentence Detail</span>
+                                    <span class="inspector-sentiment" id="inspector-sent-label">Positive</span>
+                                </div>
+                                <p class="inspector-text" id="inspector-text-val">"This is a sentence."</p>
+                                <div class="inspector-grid">
+                                    <div class="inspector-stat">
+                                        <span class="label"><span class="dot positive"></span> Positive</span>
+                                        <span class="value" id="inspector-pos">0.0</span>
+                                    </div>
+                                    <div class="inspector-stat">
+                                        <span class="label"><span class="dot neutral"></span> Neutral</span>
+                                        <span class="value" id="inspector-neu">0.0</span>
+                                    </div>
+                                    <div class="inspector-stat">
+                                        <span class="label"><span class="dot negative"></span> Negative</span>
+                                        <span class="value" id="inspector-neg">0.0</span>
+                                    </div>
+                                    <div class="inspector-stat">
+                                        <span class="label"><i data-lucide="gauge" size="12"></i> Compound</span>
+                                        <span class="value" id="inspector-comp">0.0</span>
+                                    </div>
+                                </div>
+                                <!-- Sentence Drivers -->
+                                <div class="sentence-drivers-container">
+                                    <span class="sentence-drivers-title">Sentiment Words:</span>
+                                    <div class="sentence-drivers-list" id="sentence-drivers-val">
+                                        <!-- sentence pills go here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Bulk CSV Analysis -->
+        <section id="section-bulk" class="tab-content">
+            <div class="card glass">
+                <div class="card-header">
+                    <h2>Bulk Sentiment Classifier</h2>
+                    <p class="card-subtitle">Upload datasets in CSV format to classify large text collections in seconds.</p>
+                </div>
+                <div class="card-body">
+                    <!-- Drop Zone -->
+                    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('csv-file-input').click()">
+                        <div class="drop-zone-content">
+                            <div class="drop-zone-icon">
+                                <i data-lucide="cloud-upload"></i>
+                            </div>
+                            <h3>Drag & Drop CSV file here</h3>
+                            <p>or click to browse files from your computer</p>
+                            <span class="file-limits">Only .csv files supported (max 20MB)</span>
+                        </div>
+                        <input type="file" id="csv-file-input" accept=".csv" class="hidden" onchange="handleFileSelect(event)">
+                    </div>
+
+                    <!-- File Config Form (Hidden until upload) -->
+                    <div id="file-config-panel" class="file-config-panel hidden">
+                        <div class="file-info-bar">
+                            <div class="file-details">
+                                <i data-lucide="file-spreadsheet" class="text-primary"></i>
+                                <div>
+                                    <span class="filename" id="selected-filename">dataset.csv</span>
+                                    <span class="filesize" id="selected-filesize">24 KB</span>
+                                </div>
+                            </div>
+                            <button class="btn-text text-danger" onclick="resetBulkAnalysis()">
+                                <i data-lucide="trash-2"></i> Remove File
+                            </button>
+                        </div>
+
+                        <div class="column-selector-wrapper">
+                            <label for="column-select">Select Text Column to Analyze:</label>
+                            <div class="select-container">
+                                <select id="column-select" class="form-control">
+                                    <option value="">-- Choose Column --</option>
+                                </select>
+                            </div>
+                            <p class="input-help">We will perform sentiment analysis on the text values in this column.</p>
+                        </div>
+
+                        <div class="action-bar-bulk">
+                            <button class="btn btn-primary" id="btn-run-bulk" onclick="runBulkAnalysis()">
+                                <i data-lucide="play"></i> Run Bulk Sentiment Analysis
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div id="analysis-progress-wrapper" class="analysis-progress-wrapper hidden">
+                        <div class="progress-status">
+                            <span class="status-msg"><i class="spinner"></i> Computing sentiments & compiling aggregates...</span>
+                        </div>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar progress-bar-animated" id="bulk-progress-bar" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bulk Analysis Results Dashboard (Hidden until analyzed) -->
+            <div id="bulk-results-dashboard" class="hidden">
+                <!-- Metrics Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card glass">
+                        <span class="metric-label">Total Records</span>
+                        <span class="metric-value" id="metric-total">0</span>
+                        <div class="metric-sub"><i data-lucide="hash"></i> Parsed Rows</div>
+                    </div>
+                    <div class="metric-card glass border-left-positive">
+                        <span class="metric-label text-positive">Positive Records</span>
+                        <span class="metric-value text-positive" id="metric-positive">0</span>
+                        <div class="metric-sub" id="metric-positive-pct">0% of total</div>
+                    </div>
+                    <div class="metric-card glass border-left-neutral">
+                        <span class="metric-label text-neutral">Neutral Records</span>
+                        <span class="metric-value text-neutral" id="metric-neutral">0</span>
+                        <div class="metric-sub" id="metric-neutral-pct">0% of total</div>
+                    </div>
+                    <div class="metric-card glass border-left-negative">
+                        <span class="metric-label text-negative">Negative Records</span>
+                        <span class="metric-value text-negative" id="metric-negative">0</span>
+                        <div class="metric-sub" id="metric-negative-pct">0% of total</div>
+                    </div>
+                </div>
+
+                <!-- Visualizations Column -->
+                <div class="grid-2-col margin-top-md">
+                    <!-- Chart 1: Doughnut Breakdown -->
+                    <div class="card glass">
+                        <div class="card-header border-bottom">
+                            <h2>Sentiment Distribution</h2>
+                            <p class="card-subtitle">Percentage division of positive, neutral, and negative comments.</p>
+                        </div>
+                        <div class="card-body chart-body">
+                            <div class="chart-container">
+                                <canvas id="distribution-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart 2: Average Compound & Info -->
+                    <div class="card glass">
+                        <div class="card-header border-bottom">
+                            <h2>Dataset Health Summary</h2>
+                            <p class="card-subtitle">Key metrics outlining the overall emotional tone of the file.</p>
+                        </div>
+                        <div class="card-body summary-body">
+                            <div class="health-gauge-section">
+                                <div class="radial-score-container">
+                                    <div class="radial-value" id="metric-avg-compound">0.00</div>
+                                    <div class="radial-label">Average Compound Score</div>
+                                </div>
+                                <div class="health-verdict-wrapper">
+                                    <span class="verdict-title">Overall Verdict</span>
+                                    <span class="verdict-value text-positive" id="health-verdict">Optimistic</span>
+                                </div>
+                            </div>
+                            <div class="dataset-notes">
+                                <div class="note-item">
+                                    <i data-lucide="help-circle" class="text-primary"></i>
+                                    <p>An average compound score above 0.05 indicates an overall positive dataset. Below -0.05 indicates negative trends.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Preview Card -->
+                <div class="card glass margin-top-md">
+                    <div class="card-header table-card-header">
+                        <div>
+                            <h2>Analyzed Data Preview</h2>
+                            <p class="card-subtitle">First few rows of the updated dataset. Filter, search, and check results.</p>
+                        </div>
+                        <button class="btn btn-success" onclick="downloadAnalyzedCSV()">
+                            <i data-lucide="download"></i> Export Full CSV with Sentiments
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <!-- Table Filter Controls -->
+                        <div class="table-controls">
+                            <div class="search-input-wrapper">
+                                <i data-lucide="search"></i>
+                                <input type="text" id="table-search" placeholder="Search rows..." oninput="handleTableSearch()">
+                            </div>
+                            <div class="filter-dropdown-wrapper">
+                                <label for="sentiment-filter">Filter Sentiment:</label>
+                                <select id="sentiment-filter" class="form-control" onchange="handleSentimentFilter()">
+                                    <option value="all">All Sentiments</option>
+                                    <option value="Positive">Positive</option>
+                                    <option value="Neutral">Neutral</option>
+                                    <option value="Negative">Negative</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Responsive Table Container -->
+                        <div class="table-container">
+                            <table class="data-table" id="preview-table">
+                                <thead>
+                                    <tr id="preview-table-header">
+                                        <!-- Dynamic headers -->
+                                    </tr>
+                                </thead>
+                                <tbody id="preview-table-body">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Table Pagination -->
+                        <div class="table-pagination">
+                            <span class="pagination-info" id="pagination-info">Showing 0 to 0 of 0 entries</span>
+                            <div class="pagination-controls">
+                                <button class="btn-icon" id="btn-page-prev" onclick="changePage(-1)">
+                                    <i data-lucide="chevron-left"></i>
+                                </button>
+                                <span class="page-num" id="page-num-display">Page 1 of 1</span>
+                                <button class="btn-icon" id="btn-page-next" onclick="changePage(1)">
+                                    <i data-lucide="chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="app-footer-bar">
+        <p>&copy; 2026 SentiMind. Powered by VADER NLP engine & custom CSS design system.</p>
+    </footer>
+
+    <!-- Initializations -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
